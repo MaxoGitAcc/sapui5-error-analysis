@@ -42,7 +42,8 @@ sap.ui.define([
 					inStock: 0,
 					shortage: 0,
 					outOfStock: 0,
-					countAll: 0
+					countAll: 0,
+					isItemSelected: false
 				});
 				this.setModel(oViewModel, "worklistView");
 
@@ -124,7 +125,7 @@ sap.ui.define([
 					var sQuery = oEvent.getParameter("query");
 
 					if (sQuery && sQuery.length > 0) {
-						aTableSearchState = [new Filter("ProductName", FilterOperator.Contains, sQuery)];
+						aTableSearchState = [new Filter({path: "ProductName", operator: FilterOperator.Contains, value1: sQuery, caseSensitive: false})];
 					}
 					this._applySearch(aTableSearchState);
 				}
@@ -214,6 +215,19 @@ sap.ui.define([
 				}
 			},
 
+			//disable button when no item is selected
+			onSelectionChange: function() {
+				const oTable = this.byId("table");
+				const oViewModel = this.getModel("worklistView");
+				let selectedItems = oTable.getSelectedItems().length;
+
+				if (selectedItems > 0) {
+					oViewModel.setProperty("/isItemSelected", true);
+				} else {
+					oViewModel.setProperty("/isItemSelected", false);
+				}
+			},
+
 			/**
 			 * Event handler for the unlist button. Will delete the
 			 * product from the (local) model.
@@ -247,11 +261,13 @@ sap.ui.define([
 			onUpdateStockObjects: function() {
 				var aSelectedProducts, i, sPath, oProductObject;
 
-				aSelectedProducts = this.byId("my_table").getSelectedItems();
-				if (aSelectedProducts.length < 0) {
+				aSelectedProducts = this.byId("table").getSelectedItems();
+				if (aSelectedProducts.length > 0) {
 					for (i = 0; i < aSelectedProducts.length; i++) {
-						sPath = aSelectedProducts[i].getBindingContext().getPaths();
-						this.getModel().update(sPath, {
+						oProductObject = aSelectedProducts[i].getBindingContext().getObject();
+						const updatedUnits = oProductObject.UnitsInStock + 5;
+						sPath = aSelectedProducts[i].getBindingContext().getPath();
+						this.getModel().update(sPath, {UnitsInStock: updatedUnits}, {
 							success : this._handleReorderActionResult.bind(this, oProductObject.ProductID, true, i + 1, aSelectedProducts.length),
 							error : this._handleReorderActionResult.bind(this, oProductObject.ProductID, false, i + 1, aSelectedProducts.length)
 						});
